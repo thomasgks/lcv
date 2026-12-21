@@ -144,7 +144,8 @@ frappe.ui.form.on("Landed Cost Voucher", {
 				frm.doc.taxes = [];
 				$.each(allowed, function (_i, e) {
 					let entry = frm.add_child("taxes");
-					entry.custom_purchase_invoice_no = e.purchase_invoice_no;
+					entry.custom_purchase_invoice_no   = e.purchase_invoice_no;
+					entry.custom_purchase_invoice_item = e.purchase_invoice_item;
 					entry.custom_item_code           = e.item_code;
 					entry.custom_item_name           = e.item_name;
 					entry.description                = e.item_name;
@@ -175,6 +176,7 @@ frappe.ui.form.on("Landed Cost Voucher", {
 				let rows = skipped.map(function (s) {
 					return `<tr>
 						<td style="padding:4px 8px;">${s.purchase_invoice_no}</td>
+						<td style="padding:4px 8px;">${s.item_name || ""}</td>
 						<td style="padding:4px 8px;">
 							<a href="/app/landed-cost-voucher/${s.lcv_name}" target="_blank">
 								${s.lcv_name}
@@ -184,14 +186,16 @@ frappe.ui.form.on("Landed Cost Voucher", {
 				}).join("");
 
 				frappe.msgprint({
-					title: __("Some Invoices Already Used in LCV"),
+					title: __("Some Invoice Line(s) Already Used in LCV"),
 					message: `
-						<p>The following Purchase Invoice(s) were <b>skipped</b> because they are
-						already included in a submitted Landed Cost Voucher:</p>
+						<p>The following Purchase Invoice line(s) were <b>skipped</b> because they are
+						already included in a submitted Landed Cost Voucher. Other lines on the same
+						invoice (e.g. for a different supplier) may still have been loaded below.</p>
 						<table style="width:100%;border-collapse:collapse;margin-top:8px;">
 							<thead>
 								<tr style="background:#f5f5f5;">
 									<th style="padding:4px 8px;text-align:left;">Purchase Invoice</th>
+									<th style="padding:4px 8px;text-align:left;">Item</th>
 									<th style="padding:4px 8px;text-align:left;">Already in LCV</th>
 								</tr>
 							</thead>
@@ -314,6 +318,13 @@ frappe.ui.form.on("Landed Cost Voucher", {
 });
 
 
+
+
+
+
+
+
+
 // -- Landed Cost Purchase Receipt child table events --------------------------
 frappe.ui.form.on("Landed Cost Purchase Receipt", {
 	grand_total(frm)              { calculate_total(frm); },
@@ -325,4 +336,49 @@ frappe.ui.form.on("Landed Cost Purchase Receipt", {
 frappe.ui.form.on("Landed Cost Taxes and Charges", {
 	amount(frm)       { setTimeout(() => calculate_total(frm), 300); },
 	taxes_remove(frm) { setTimeout(() => calculate_total(frm), 300); }
+});
+
+
+
+
+
+
+
+frappe.ui.form.on('Landed Cost Voucher', {
+    custom_allocation_type(frm) {
+        let shipment_number = frm.doc.shipment_no || frm.doc.custom_shipment_no;
+        
+        if (frm.doc.custom_allocation_type === 'Shared') {
+            if (!shipment_number) {
+                frappe.msgprint(__('الرجاء اختيار رقم الشحنة أولاً.'));
+                return;
+            }
+            
+            frappe.call({
+                method: 'lcv.api.get_shipment_suppliers',
+                args: { shipment_no: shipment_number },
+                callback: function(r) {
+                    if (r.message && r.message.length > 0) {
+                        // تعيين القيمة المباشرة للموردين كقائمة للمجلد المتعدد
+                        let suppliers_list = r.message.map(supplier_name => {
+                            return { supplier: supplier_name };
+                        });
+                        
+                        frm.set_value('applicable_suppliers', suppliers_list);
+                        frm.refresh_field('applicable_suppliers');
+                        
+                        // تحديث إضافي لإجبار الواجهة على إظهار القيم في الـ MultiSelect
+                        if (frm.fields_dict['applicable_suppliers'] && frm.fields_dict['applicable_suppliers'].refresh) {
+                            frm.fields_dict['applicable_suppliers'].refresh();
+                        }
+                    } else {
+                        frappe.msgprint(__('لم يتم العثور على موردين مرتبطين برقم هذه الشحنة.'));
+                    }
+                }
+            });
+        } else {
+            frm.set_value('applicable_suppliers', []);
+            frm.refresh_field('applicable_suppliers');
+        }
+    }
 });

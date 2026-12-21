@@ -34,6 +34,7 @@ PROTECTED_FIELD_NAMES = [
     "Landed Cost Item-custom_return_qty",
     "Landed Cost Item-custom_net_qty",
     "Landed Cost Taxes and Charges-custom_purchase_invoice_no",
+    "Landed Cost Taxes and Charges-custom_purchase_invoice_item",
     "Landed Cost Taxes and Charges-custom_item_code",
     "Landed Cost Taxes and Charges-custom_item_name",
     "Landed Cost Purchase Receipt-custom_document_category",
@@ -330,6 +331,25 @@ def create_lcv_custom_fields():
                 "in_list_view": 1,
                 "read_only": 1,
                 "print_hide": 0,
+                "reqd": 0,
+            },
+            {
+                # NEW: the source Purchase Invoice Item row's own docname
+                # (pitem.name), not just the parent invoice. Lets
+                # get_purchase_invoice_items_query() track "already used"
+                # per invoice LINE instead of per whole invoice, so a
+                # multi-supplier invoice's still-unused lines stay
+                # available to other suppliers' LCVs. Mirrors core's own
+                # Landed Cost Item.purchase_receipt_item field, which is
+                # also a plain Data row-reference, not a Link.
+                "fieldname": "custom_purchase_invoice_item",
+                "fieldtype": "Data",
+                "label": "Purchase Invoice Item Row",
+                "insert_after": "custom_item_name",
+                "module": "Landed Cost Voucher Customization",
+                "hidden": 1,
+                "read_only": 1,
+                "print_hide": 1,
                 "reqd": 0,
             },
         ],

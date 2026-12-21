@@ -39,11 +39,17 @@ fixtures = [
 ]
 
 # ── Doc Events ───────────────────────────────────────────────────────────────
-# doc_events = {
-#     "Purchase Invoice": {
-#         "on_submit": "lcv.events.purchase_invoice.on_submit"
-#     }
-# }
+# Fixes a core ERPNext rounding gap: when one LCV covers several Purchase
+# Receipts (this app's normal use), core's own rounding-correction on
+# applicable_charges only ever lands on the LAST item row of the whole
+# table, leaving every other receipt with a small leftover that fails
+# Frappe's per-document Debit == Credit check on submit ("Debit and
+# Credit not equal for Purchase Receipt #...."). See api.py for details.
+doc_events = {
+    "Landed Cost Voucher": {
+        "validate": "lcv.api.fix_landed_cost_rounding_per_receipt",
+    },
+}
 
 # ── Scheduled Tasks ──────────────────────────────────────────────────────────
 # scheduler_events = {

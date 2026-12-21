@@ -1,1 +1,2 @@
 lcv.patches.v1_0.install_custom_fields
+lcv.patches.v1_1.link_taxes_to_invoice_item
